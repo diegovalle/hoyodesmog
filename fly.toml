@@ -7,8 +7,8 @@
 # flyctl deploy --local-only --build-only --push
 
 
-# create a machine with the img
-# echo "fly machine run --vm-cpus=1 --vm-memory=1024 registry.fly.io/hoyodesmog:deployment-<ID> --schedule=hourly --autostop --region iad -a hoyodesmog" | at 5:15 PM
+# create a machine with the img (ram in 256MB increments)
+# echo "fly machine run --vm-cpus=1 --vm-memory=512 registry.fly.io/hoyodesmog:deployment-<ID> --schedule=hourly --autostop --region ewr -a hoyodesmog" | at 12:18 PM
 
 
 

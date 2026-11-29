@@ -89,7 +89,7 @@ main() {
     echo "no data" >$OLDFILE
   fi
 
-  curl -m 30 -L -s http://www.aire.cdmx.gob.mx/ultima-hora-reporte.php 2>&1 | grep -A1 textohora >$NEWFILE
+  curl --ipv4 --max-time 45 --retry 7 -L http://www.aire.cdmx.gob.mx/ultima-hora-reporte.php | grep -A1 textohora >$NEWFILE
   oldfile_md5=$(md5sum $OLDFILE | awk '{ print $1 }')
   newfile_md5=$(md5sum $NEWFILE | awk '{ print $1 }')
 
@@ -133,6 +133,16 @@ main() {
 (
   # Wait for lock on /tmp/heatmap.lock (fd 200)
   flock -n 200
+  # Target host to verify external DNS (or use a `.internal` domain if only internal DNS is needed)
+  # 1. Wait for DNS readiness first
+  CHECK_HOST="${DNS_CHECK_HOST:-www.aire.cdmx.gob.mx}"
+  for _i in $(seq 1 20); do
+    if getent hosts "$CHECK_HOST" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.5
+  done
+  echo "Network ready. Starting application..."
   # Do stuff
   main
   #since this script is called from cron, and cron has a minimum

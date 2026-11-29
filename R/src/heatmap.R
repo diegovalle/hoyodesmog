@@ -4,7 +4,7 @@ line=as.character(Sys.time())
 
 write_json <- function(file_name, stuff, dataframe = NULL) {
   writeLines(toJSON(stuff, dataframe = dataframe), file_name)
-  
+
 }
 
 get_grid <- function(df) {
@@ -12,7 +12,7 @@ get_grid <- function(df) {
   #df <- df[!is.na(df$value) & !is.na(df$lat) & !is.na(df$lon),]
   geog <- df[,c("lat", "lon", "value")]
   coordinates(geog) <- ~lon+lat
-  
+
   pixels = 100
   geog.grd <- expand.grid(x=seq((min(coordinates(geog)[,1])-.1),
                                 (max(coordinates(geog)[,1])+.1),
@@ -20,7 +20,7 @@ get_grid <- function(df) {
                           y=seq((min(coordinates(geog)[,2])-.1),
                                 (max(coordinates(geog)[,2])+.1),
                                 length.out=pixels))
-  
+
   grd.pts <- SpatialPixels(SpatialPoints((geog.grd)))
   as(grd.pts, "SpatialGrid")
 }
@@ -29,13 +29,13 @@ heatmap <- function(df, grid){
   if(nrow(df) == 0){
     return(data.frame(var1.pred = NA, var1.var = NA, lon = NA, lat = NA))
   }
-  
+
   df <- left_join(df, stations, by = "station_code")
   df <- df[!is.na(df$value) & !is.na(df$lat) & !is.na(df$lon),]
   df <- df[,c("lat", "lon", "value")]
   coordinates(df) <- ~lon+lat
   df.idw <- idw(value ~ 1, df, grid, idp = 2, debug.level = 0)
-  
+
   idw = as.data.frame(df.idw)
   names(idw) <- c("var1.pred", "var1.var", "lon", "lat")
 
@@ -56,7 +56,7 @@ merge_latest <- function(df, mxc, pollut) {
 
 
 get_data_roll <- function(pollutant, mxc, ave) {
-  df <- get_month_data("HORARIOS", pollutant, "") %>% 
+  df <- get_month_data("HORARIOS", pollutant, "") %>%
     group_by(station_code) %>%
     mutate(rollave = rollapply(value, ave,
                                function(x) {
@@ -70,7 +70,7 @@ get_data_roll <- function(pollutant, mxc, ave) {
 }
 
 get_data_24 <- function(pollutant, mxc) {
-  df <- get_month_data("HORARIOS", pollutant, "") %>% 
+  df <- get_month_data("HORARIOS", pollutant, "") %>%
     group_by(station_code) %>%
     mutate(rollave = rollapply(value, 24,
                                function(x) {
@@ -80,11 +80,11 @@ get_data_24 <- function(pollutant, mxc) {
                                fill = NA, align = "right")) %>%
     mutate(value = suppressWarnings(convert_to_imeca(rollave, pollutant))) %>%
     filter(row_number() == n())
-  
+
 }
 
 get_data_8 <- function(pollutant, mxc) {
-  df <- get_month_data("HORARIOS", pollutant, "") %>% 
+  df <- get_month_data("HORARIOS", pollutant, "") %>%
     group_by(station_code) %>%
     mutate(rollave = rollapply(value, 8,
                                function(x) {
@@ -98,7 +98,7 @@ get_data_8 <- function(pollutant, mxc) {
 }
 
 get_data <- function(pollutant, mxc) {
-  df <- get_month_data("HORARIOS", pollutant, "") %>% 
+  df <- get_month_data("HORARIOS", pollutant, "") %>%
     group_by(station_code) %>%
     mutate(value = suppressWarnings(convert_to_imeca(value, pollutant))) %>%
     filter(row_number() == n() )
@@ -115,17 +115,17 @@ cat("\n\nchecking if send mail\n\n")
 try({
   if (max(get_data_roll("O3", mxc, 1)$value, na.rm = TRUE) >= 150) {
     cat("\n\nsending email...\n\n")
-    max_idx <- max(get_data_roll("O3", mxc, 1)$value, na.rm = TRUE) 
+    max_idx <- max(get_data_roll("O3", mxc, 1)$value, na.rm = TRUE)
     SENDGRID_PASS <- Sys.getenv("SENDGRID_PASS")
     SENDGRID_USER <- Sys.getenv("SENDGRID_USER")
     EMAIL_ADDRESS <- Sys.getenv("EMAIL_ADDRESS")
-    sendmail(from = "imeca@diegovalle.net", 
-             to = c(EMAIL_ADDRESS), 
-             subject = str_c("O3 ppb of ", max_idx), 
-             msg = mime_part("https://hoyodesmog.diegovalle.net/es/#10/19.4385/-99.1383"), 
-             engine = "curl", 
-             engineopts = list(username = SENDGRID_USER, password = SENDGRID_PASS), 
-             control = list(smtpServer="smtp://smtp.sendgrid.net:587", verbose = TRUE) 
+    sendmail(from = "imeca@diegovalle.net",
+             to = c(EMAIL_ADDRESS),
+             subject = str_c("O3 ppb of ", max_idx),
+             msg = mime_part("https://hoyodesmog.diegovalle.net/es/#10/19.4385/-99.1383"),
+             engine = "curl",
+             engineopts = list(username = SENDGRID_USER, password = SENDGRID_PASS),
+             control = list(smtpServer="smtp://smtp.mailgun.org:587", verbose = TRUE)
     )
   }
 })
@@ -144,10 +144,10 @@ if(all(mxc$pollutant == "03")) {
   co <- heatmap(get_data_roll("CO", mxc, 8), grid)
   no2 <- heatmap(get_data_roll("NO2", mxc, 1), grid)
   so2 <- heatmap(get_data_roll("SO2", mxc, 24), grid)
-  
+
   idw <- pm10
-  idw$var1.pred <- round(pmax(pm10$var1.pred, 
-                              pm2$var1.pred, 
+  idw$var1.pred <- round(pmax(pm10$var1.pred,
+                              pm2$var1.pred,
                               o3$var1.pred,
                               co$var1.pred,
                               no2$var1.pred,
@@ -170,31 +170,31 @@ if(all(mxc$pollutant == "03")) {
         })
   write_json("output/heatmap_data.json",
              idw[,c("var1.pred", "lon", "lat", "pollutant")], "values")
-  
+
 }
 
 write_json("output/heatmap_stations.json",
            mxc2)
-# 
+#
 # idw$lon[1] - idw$lon[2]
 # idw$lat[1] - idw$lat[101]
 # idw$lon[1]
 # idw$lat[1]
-# 
+#
 # library(httr)
 # PUT(str_c("https://hoyodesmog.firebaseio.com/pollution_heatmap/",
 #            mxc$datetime[[1]],
 #            "/.json"),
 #      body = str_c('{"heatmap": ',
-#                   toJSON(idw[,c("var1.pred", "pollutant")], 
-#                          dataframe = "values"), 
+#                   toJSON(idw[,c("var1.pred", "pollutant")],
+#                          dataframe = "values"),
 #                   ',"side_pixels":', 100,
 #                   ',"lon_start":', idw$lon[1],
 #                   ',"lat_start":', idw$lat[1],
 #                   ',"lon_diff":', idw$lon[1] - idw$lon[2],
 #                   ',"lat_diff":', idw$lat[1] - idw$lat[101],
 #                   ',"stations": ',
-#                   toJSON(mxc2), 
+#                   toJSON(mxc2),
 #                   ',"datetime": "', mxc$datetime[[1]], '"}'))
-# 
-# 
+#
+#
